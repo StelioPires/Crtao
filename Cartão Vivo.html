@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cartão Vivo</title>
+<meta name="claude:search" content="Plataforma para criar cartões de visita inteligentes. Preenche-se perfil, empresa, contactos, redes sociais e blocos, escolhe-se o design, e o cartão é mostrado ao vivo com código QR e pode ser baixado como imagem.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f5f9;--s:#fff;--t:#151a38;--m:#5d6784;--l:#dde1ec;--a:#3b3fbf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1222;--s:#181c31;--t:#eceefa;--m:#9da5c4;--l:#2c3250;--a:#9396ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1222;--s:#181c31;--t:#eceefa;--m:#9da5c4;--l:#2c3250;--a:#9396ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px Figtree,system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:16px;display:grid;gap:16px}
+h1,h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0}h1{font-size:1.5rem}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>select{flex:1}
+button,select,input,textarea{font:inherit;color:var(--t);background:var(--s);border:1px solid var(--l);border-radius:10px;padding:10px 12px}
+button{cursor:pointer;font-weight:600}.on,.main{background:var(--a);border-color:var(--a);color:var(--bg)}
+nav button{flex:1;padding:10px 4px;font-size:.9rem}
+details{background:var(--s);border-bottom:1px solid var(--l);padding:0 14px}summary{padding:18px 0;font-weight:600;cursor:pointer}
+label{display:block;font-size:.85rem;color:var(--m);margin-bottom:12px}label>*{width:100%;margin-top:4px;display:block}
+.card{background:var(--s);border-radius:22px;overflow:hidden;text-align:center;border:1px solid var(--l);max-width:380px;width:100%;margin:auto}
+.top{height:120px;background:var(--c) center/cover}.av{width:100px;height:100px;border-radius:50%;margin:-50px auto 8px;border:4px solid var(--s);background:var(--c) center/cover;color:#fff;display:grid;place-items:center;font:700 2rem 'Bricolage Grotesque',sans-serif}
+.in{padding:0 18px 20px;overflow-wrap:anywhere}.in p{margin:4px 0;color:var(--m)}
+.card a{display:block;margin-top:8px;padding:11px;border-radius:12px;border:1.5px solid var(--c);color:var(--t);text-decoration:none;font-weight:600}
+#qr{background:#fff;padding:12px;width:184px;margin:16px auto 4px;border-radius:12px}#qr img,#qr canvas{max-width:100%}
+.card h2{font-family:inherit}
+.hide{display:none}
+.logo{max-height:56px;max-width:60%;margin-bottom:8px}.card input,.card .main{width:100%;margin-top:8px;background:var(--s);color:var(--t)}.card .main{background:var(--c);border-color:var(--c);color:#fff}
+.card.left .in{text-align:left}.card.left .av{margin-left:18px}
+.card.dark{--s:#14172a;--t:#fff;--m:#b8bdd6;--l:#333956;color:#fff}
+@media(min-width:760px){main{grid-template-columns:1fr 380px;align-items:start}header{grid-column:1/-1}#view{display:block!important}#edit{display:block!important}#switch{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Cartão Vivo</h1>
+<div class="row" style="margin-top:10px"><select id="pick" aria-label="Meus cartões"></select><button id="new">Novo</button><button id="del">Apagar</button></div>
+<div class="row" id="switch" style="margin-top:8px"><button id="bE" class="on" style="flex:1">Editar</button><button id="bV" style="flex:1">Ver cartão</button></div>
+</header>
+<section id="edit"><nav class="row" id="tabs" style="margin-bottom:12px"></nav><div id="form"></div></section>
+<section id="view" class="hide"><div class="card" id="card"></div>
+<div class="row" style="justify-content:center;margin-top:12px"><button class="main" id="png" hidden>Baixar imagem</button></div>
+<p id="msg" role="status" style="text-align:center;color:var(--m)"></p></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const F={'Conteúdo':{'Perfil e imagens':['nome|Nome completo','cargo|Cargo','bio|Sobre mim|area','foto|Foto|file','capa|Imagem de capa|file'],'Empresa':['empresa|Nome da empresa','logo|Logótipo|file','morada|Endereço','site|Site'],'Contactos':[],'Redes sociais':[],'Blocos de conteúdo':['bt|Título do bloco','bx|Texto (serviços, preços, horário)|area','bl|Link do bloco','video|Vídeo (link do YouTube ou outro)','ficheiro|Catálogo ou ficheiro (link)']},
+'Design':{'Cores':['c|Cor principal|color','fonte|Tipo de letra|sel|Moderna,Elegante,Forte','estilo|Estilo do cartão|sel|Clássico,Alinhado à esquerda,Escuro']},'Formulário':{'Captar clientes':['lf|Formulário no cartão (envia para o seu WhatsApp)|sel|Ativado,Desativado']},'Link e NFC':{'Link do cartão e NFC':[]}};
+const blank=()=>({nome:'',c:'#3b3fbf',leads:[]});
+let D={list:[blank()],i:0},tab='Conteúdo',open='Perfil e imagens';
+try{const s=JSON.parse(localStorage.getItem('cv'));if(s&&s.list.length)D=s}catch(e){}
+const P=()=>D.list[D.i];
+function save(){try{localStorage.setItem('cv',JSON.stringify(D))}catch(e){$('msg').textContent='Não foi possível guardar. Use imagens menores.'}}
+const el=(t,txt,p)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(p)p.append(e);return e};
+const url=u=>/^https?:\/\//i.test(u)?u:'https://'+u;
+function picks(){$('pick').replaceChildren(...D.list.map((c,i)=>new Option(c.nome||'Cartão '+(i+1),i,false,i===D.i)))}
+function mig(p){if(!p.cts){p.cts=[];for(const [k,t] of [['tel','Telefone'],['zap','WhatsApp'],['email','E-mail']])if(p[k]){p.cts.push([t,p[k]]);delete p[k]}}if(!p.soc){p.soc=[];for(const [k,t] of [['facebook','Facebook'],['instagram','Instagram'],['linkedin','LinkedIn'],['tiktok','TikTok']])if(p[k]){p.soc.push([t,p[k]]);delete p[k]}}return p}
+const first=(p,t)=>(p.cts.find(c=>c[0]===t&&c[1])||[])[1]||'';
+function multi(d,key,types,add,hint){
+ for(const [n,row] of P()[key].entries()){
+  const s=el('select',0,el('label','Tipo',d));s.append(...types.map(t=>new Option(t)));s.value=row[0];s.onchange=()=>{row[0]=s.value;update()};
+  const i=el('input',0,el('label',hint,d));i.value=row[1];i.oninput=()=>{row[1]=i.value;update()};
+  const r=el('button','Remover',d);r.style.marginBottom='18px';r.onclick=()=>{P()[key].splice(n,1);update();form()};
+ }
+ const b=el('button',add,d);b.className='main';b.style.marginBottom='14px';b.onclick=()=>{P()[key].push([types[0],'']);save();form()};
+}
+function form(){
+ mig(P());
+ $('tabs').replaceChildren(...Object.keys(F).map(k=>{const b=el('button',k);b.className=k===tab?'on':'';b.onclick=()=>{tab=k;open=Object.keys(F[k])[0];form()};return b}));
+ $('form').replaceChildren();
+ for(const [title,fields] of Object.entries(F[tab])){
+  const d=el('details',0,$('form'));d.open=title===open;el('summary',title,d);d.ontoggle=()=>{if(d.open)open=title};
+  for(const f of fields){const [k,n,type,opts]=f.split('|');const l=el('label',n,d);const i=el(type==='area'?'textarea':type==='sel'?'select':'input',0,l);
+   if(type==='sel'){i.append(...opts.split(',').map(o=>new Option(o)));i.value=P()[k]||opts.split(',')[0];i.onchange=()=>{P()[k]=i.value;update()};continue}
+   if(type==='file'){i.type='file';i.accept='image/*';i.onchange=()=>photo(i.files[0],k);if(P()[k]){const r=el('button','Remover imagem',d);r.onclick=()=>{delete P()[k];update();form()}}}
+   else{if(type==='color')i.type='color';i.value=P()[k]||'';i.oninput=()=>{P()[k]=i.value;update();if(k==='nome')picks()}}}
+  if(title==='Contactos')multi(d,'cts',['Telefone','WhatsApp','E-mail'],'Adicionar contacto','Número (com indicativo) ou e-mail');
+  if(title==='Redes sociais')multi(d,'soc',['Facebook','Instagram','LinkedIn','TikTok','YouTube','X','Telegram','Outro'],'Adicionar rede social','Link do perfil');
+  if(tab==='Formulário')leads(d);
+  if(tab==='Link e NFC')nfc(d);
+ }
+}
+function leads(d){
+ el('p','Entregue o telefone ao cliente para ele deixar o contacto. Fica guardado neste aparelho.',d);
+ const n=el('input',0,el('label','Nome do cliente',d)),t=el('input',0,el('label','Telefone ou e-mail',d));
+ const b=el('button','Guardar contacto',d);b.className='main';
+ b.onclick=()=>{if(!n.value.trim()||!t.value.trim())return;(P().leads=P().leads||[]).push([n.value,t.value]);save();form()};
+ for(const [a,c] of P().leads||[])el('p',a+': '+c,d);
+ el('p','',d);
+}
+function nfc(d){
+ const sig=el('button','Copiar assinatura de e-mail',d);sig.style.margin='0 0 14px';
+ sig.onclick=async()=>{const p=P(),t=[p.nome,[p.cargo,p.empresa].filter(Boolean).join(', '),first(p,'Telefone')||first(p,'WhatsApp'),first(p,'E-mail'),p.link?url(p.link):p.site].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(t);sig.textContent='Assinatura copiada'}catch(e){const a=el('textarea',0,d);a.value=t;a.select()}};
+ const say=t=>{out.textContent=t};
+ el('p','1. Baixe a página com o perfil completo (ficheiro index.html).',d);
+ const b=el('button','Baixar página do cartão',d);b.className='main';b.onclick=page;
+ el('p','2. Abra app.netlify.com/drop, envie o ficheiro e crie a conta grátis para o link não expirar.',d);
+ el('p','3. Cole aqui o link que o Netlify lhe der.',d);
+ const i=el('input',0,el('label','Link do cartão',d));i.type='url';i.placeholder='https://o-seu-nome.netlify.app';i.value=P().link||'';i.oninput=()=>{P().link=i.value.trim();update()};
+ const c=el('button','Copiar link',d);c.className='main';
+ c.onclick=async()=>{if(!i.value.trim())return say('Cole primeiro o link.');try{await navigator.clipboard.writeText(url(i.value.trim()));say('Link copiado.')}catch(e){i.select();say('Toque no campo e copie o link manualmente.')}};
+ const out=el('p','',d);out.setAttribute('role','status');
+ el('p','4. Na aplicação NFC Tools: Escrever, Adicionar registo, URL, colar o link, Escrever. Encoste o cartão NFC ao telefone.',d);
+}
+async function page(){
+ update();const p=P(),card=$('card').cloneNode(true);
+ card.querySelector('#qr').nextSibling.remove();card.querySelector('#qr').remove();
+ const a=el('a','Guardar contacto',card.querySelector('.in'));a.href='data:text/vcard;charset=utf-8,'+encodeURIComponent(vc(p));a.setAttribute('download','contacto.vcf');
+ const t=el('title',p.nome||'Cartão de visita');
+ const html='<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+t.outerHTML+'<style>'+document.querySelector('style').textContent+'body{padding:16px}</style></head><body>'+card.outerHTML+'</body></html>';
+ if(!dl){$('msg').textContent='O download não está disponível aqui.';alertMsg();return}
+ try{await dl.save({filename:'index.html',data:html})}catch(e){alertMsg()}
+}
+function alertMsg(){const s=$('form').querySelector('[role=status]');if(s)s.textContent='O ficheiro não foi baixado. Tente de novo.'}
+function photo(file,k){if(!file)return;const im=new Image();im.onload=()=>{const s=Math.min(1,700/Math.max(im.width,im.height)),c=el('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);P()[k]=c.toDataURL(k==='logo'?'image/png':'image/jpeg',.8);URL.revokeObjectURL(im.src);update();form()};im.src=URL.createObjectURL(file)}
+const initials=n=>(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+const vc=p=>['BEGIN:VCARD','VERSION:3.0','FN:'+(p.nome||''),'ORG:'+(p.empresa||''),'TITLE:'+(p.cargo||''),...p.cts.filter(c=>c[1]).map(([t,v])=>(t==='E-mail'?'EMAIL:':'TEL:')+v),'URL:'+(p.site||''),'END:VCARD'].join('\n');
+function update(){
+ save();const p=mig(P()),c=$('card');c.style.setProperty('--c',p.c);c.replaceChildren();c.className='card'+(p.estilo==='Escuro'?' dark':p.estilo==='Alinhado à esquerda'?' left':'');
+ c.style.fontFamily=p.fonte==='Elegante'?'Georgia,serif':p.fonte==='Forte'?'"Trebuchet MS",sans-serif':'';
+ const top=el('div',0,c);top.className='top';if(p.capa)top.style.backgroundImage=`url(${p.capa})`;
+ const av=el('div',p.foto?'':initials(p.nome),c);av.className='av';if(p.foto)av.style.backgroundImage=`url(${p.foto})`;
+ const b=el('div',0,c);b.className='in';if(p.logo){const g=el('img',0,b);g.src=p.logo;g.alt=p.empresa||'Logótipo';g.className='logo'}
+ el('h2',p.nome||'O seu nome',b);
+ for(const v of [[p.cargo,p.empresa].filter(Boolean).join(', '),p.bio,p.morada])if(v)el('p',v,b);
+ const link=(n,h)=>{const a=el('a',n,b);a.href=h;a.target='_blank';a.rel='noopener'};
+ const num=v=>v.replace(/\D/g,'');
+ for(const [t,v] of p.cts)if(v){if(t==='E-mail')link('E-mail: '+v,'mailto:'+v);else if(t==='WhatsApp')link('WhatsApp: '+v,'https://wa.me/'+num(v));else link('Ligar: '+v,'tel:+'+num(v))}
+ if(p.site)link('Site',url(p.site));
+ for(const [t,v] of p.soc)if(v)link(t,url(v));
+ if(p.bt||p.bx){el('h2',p.bt||'',b).style.cssText='margin-top:18px;font-size:1.1rem';const x=el('p',p.bx||'',b);x.style.whiteSpace='pre-line'}
+ if(p.morada)link('Ver no mapa','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.morada));
+ if(p.video)link('Ver vídeo',url(p.video));
+ if(p.ficheiro)link('Ver catálogo',url(p.ficheiro));
+ if(p.bl)link('Saber mais',url(p.bl));
+ const zap=first(p,'WhatsApp');
+ if(zap&&p.lf!=='Desativado'){const f=el('div',0,b);el('h2','Deixe o seu contacto',f).style.cssText='margin-top:18px;font-size:1.1rem';for(const n of ['O seu nome','O seu telefone'])el('input',0,f).setAttribute('placeholder',n);const s=el('button','Enviar por WhatsApp',f);s.className='main';s.setAttribute('onclick',"const v=this.parentElement.querySelectorAll('input');if(v[0].value&&v[1].value)window.open('https://wa.me/"+num(zap)+"?text='+encodeURIComponent('Olá, sou '+v[0].value+'. O meu contacto: '+v[1].value))")}
+ const q=el('div',0,b);q.id='qr';
+ try{new QRCode(q,{text:unescape(encodeURIComponent(p.link?url(p.link):vc(p))),width:320,height:320,correctLevel:QRCode.CorrectLevel.L})}catch(e){q.textContent='QR indisponível'}
+ el('p',p.link?'Leia o código para abrir o cartão':'Leia o código para guardar o contacto',b);
+}
+let dl;
+$('png').onclick=async()=>{
+ const p=P(),cv=el('canvas');cv.width=720;cv.height=1100;const x=cv.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,720,1100);x.fillStyle=p.c;x.fillRect(0,0,720,230);
+ x.save();x.beginPath();x.arc(360,230,100,0,7);x.fill();x.clip();
+ if(p.foto){const im=new Image();im.src=p.foto;await im.decode();const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,260,130,200,200)}
+ else{x.fillStyle='#fff';x.textAlign='center';x.font='bold 64px sans-serif';x.fillText(initials(p.nome),360,252)}
+ x.restore();x.textAlign='center';x.fillStyle='#151a38';
+ const line=(t,y,f)=>{if(t){x.font=f||'28px sans-serif';x.fillText(t,360,y,660)}};
+ line(p.nome,400,'bold 46px sans-serif');line(p.cargo,448);line(p.empresa,488);
+ line(first(p,'Telefone')||first(p,'WhatsApp'),550);line(first(p,'E-mail'),592);line(p.site,634);
+ const q=document.querySelector('#qr canvas');if(q)x.drawImage(q,200,690,320,320);
+ line(p.link?'Leia o código para abrir o cartão':'Leia o código para guardar o contacto',1060);
+ cv.toBlob(async blob=>{try{await dl.save({filename:'cartao.png',data:blob});$('msg').textContent='Imagem guardada.'}catch(e){$('msg').textContent='A imagem não foi guardada. Tente de novo.'}});
+};
+window.claude?.use('downloads').then(d=>{dl=d;$('png').hidden=!d});
+const all=()=>{picks();form();update()};
+$('pick').onchange=e=>{D.i=+e.target.value;all()};
+$('new').onclick=()=>{D.list.push(blank());D.i=D.list.length-1;all()};
+let armed;
+$('del').onclick=e=>{const b=e.target;if(!armed){b.textContent='Confirmar?';armed=setTimeout(()=>{armed=0;b.textContent='Apagar'},3000);return}clearTimeout(armed);armed=0;b.textContent='Apagar';D.list.splice(D.i,1);if(!D.list.length)D.list=[blank()];D.i=0;all()};
+const sw=v=>{$('view').classList.toggle('hide',!v);$('edit').classList.toggle('hide',v);$('bV').className=v?'on':'';$('bE').className=v?'':'on'};
+$('bE').onclick=()=>sw(false);$('bV').onclick=()=>sw(true);
+all();
+</script>
+</body>
+</html>
